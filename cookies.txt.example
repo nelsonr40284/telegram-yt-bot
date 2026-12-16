@@ -1,0 +1,15 @@
+# cookies.txt — formato Netscape (esto es solo una plantilla)
+#
+# Cómo obtener tu archivo real:
+#   1. Inicia sesión en youtube.com en tu navegador.
+#   2. Instala una extensión que exporte cookies en formato Netscape,
+#      p. ej. "Get cookies.txt LOCALLY".
+#   3. Exporta las cookies de youtube.com y guarda el archivo como
+#      "cookies.txt" en la raíz de este repo (ya está en .gitignore).
+#   4. En GitHub: Settings → Secrets and variables → Actions →
+#      New repository secret → nombre: COOKIES_TXT → pega TODO el
+#      contenido del archivo.
+#
+# El archivo real debe empezar por:
+# Netscape HTTP Cookie File
+# https://curl.se/docs/http-cookies.html
