@@ -1,1 +1,78 @@
+name: Telegram YT Bot
 
+on:
+  schedule:
+    - cron: '* * * * *'   # cada minuto: sondeo continuo
+  workflow_dispatch:       # para probar a mano desde la pestaña Actions
+
+# Las pasadas se serializan: mientras una descarga corre, la siguiente
+# espera en cola (evita que dos ejecuciones consuman los mismos mensajes).
+concurrency:
+  group: telegram-yt-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      COOKIES_TXT: ${{ secrets.COOKIES_TXT }}
+      TG_API_ID: ${{ secrets.TG_API_ID }}
+      TG_API_HASH: ${{ secrets.TG_API_HASH }}
+      ALLOWED_USER_IDS: ${{ secrets.ALLOWED_USER_IDS }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -U -r requirements.txt
+
+      - name: Asegurar ffmpeg
+        run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+
+      - name: Escribir cookies.txt desde el secreto
+        run: |
+          python - <<'PY'
+          import os, pathlib
+          data = os.environ.get("COOKIES_TXT") or ""
+          pathlib.Path("cookies.txt").write_text(data, encoding="utf-8")
+          print(f"cookies.txt: {len(data)} caracteres")
+          PY
+
+      # Servidor local oficial de Telegram: sube el límite de subida de
+      # 50 MB (API en la nube) a 2000 MB, sin recortar la calidad.
+      - name: Arrancar Bot API local (subidas de hasta 2 GB)
+        if: env.TG_API_ID != '' && env.TG_API_HASH != ''
+        run: |
+          docker run -d --name tg-local \
+            -p 127.0.0.1:8081:8081 \
+            -e TELEGRAM_API_ID="$TG_API_ID" \
+            -e TELEGRAM_API_HASH="$TG_API_HASH" \
+            ghcr.io/jasonsecurity/telegram-bot-api:latest
+          echo "TG_BOT_API_URL=http://127.0.0.1:8081" >> "$GITHUB_ENV"
+          echo "UPLOAD_LIMIT_BYTES=1990000000" >> "$GITHUB_ENV"
+
+      # Oficial: para garantizar que el bot reciba todos los updates al
+      # cambiarlo de la API en la nube a un servidor local, hay que
+      # desregistrarlo de la nube con logOut (best effort).
+      - name: Desregistrar el bot de la API en la nube
+        if: env.TG_API_ID != ''
+        run: |
+          curl -sS -o /dev/null -w "logOut → HTTP %{http_code}\n" \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/logOut" || true
+
+      - name: Ejecutar el bot (una pasada de sondeo)
+        run: python bot.py
+
+      - name: Logs del servidor local (si algo falló)
+        if: failure()
+        run: docker logs tg-local 2>/dev/null || true
