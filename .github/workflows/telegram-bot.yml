@@ -3,7 +3,7 @@ name: Telegram YT Bot
 on:
   schedule:
     - cron: '* * * * *'   # cada minuto: sondeo continuo
-  workflow_dispatch:       # para probar a mano desde la pestaña Actions
+  workflow_dispatch:       # para probar a mano desde la pestaña Action
 
 # Las pasadas se serializan: mientras una descarga corre, la siguiente
 # espera en cola (evita que dos ejecuciones consuman los mismos mensajes).
